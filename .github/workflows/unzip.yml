@@ -1,0 +1,59 @@
+name: Unzip Project
+
+# Put whitekid-racer-v1.x.zip in the repo root, then this workflow
+# extracts it into the repo, deletes the zip and starts the build.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the zip
+        id: z
+        run: |
+          f=$(ls -t *.zip 2>/dev/null | head -n1)
+          if [ -z "$f" ]; then
+            echo "No .zip file found in the repo root"
+            exit 1
+          fi
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+
+      - name: Extract into the repo
+        run: |
+          mkdir _x
+          unzip -q -o "${{ steps.z.outputs.file }}" -d _x
+          s=$(find _x -name settings.gradle | head -n1)
+          if [ -z "$s" ]; then
+            echo "settings.gradle not found inside the zip"
+            exit 1
+          fi
+          d=$(dirname "$s")
+          # workflow files cannot be pushed with the default token, keep your own build.yml
+          rm -rf "$d/.github"
+          cp -a "$d"/. .
+          rm -rf _x
+          rm -f "${{ steps.z.outputs.file }}"
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unzip ${{ steps.z.outputs.file }}" || echo "Nothing to commit"
+          git push
+
+      - name: Start the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml
+        
