@@ -15,6 +15,7 @@ class SynthAudio {
     @Volatile var engineOn = false
     @Volatile var skid = false
     @Volatile private var splashLeft = 0
+    @Volatile private var glassLeft = 0
     @Volatile private var beepFreq = 0f
     @Volatile private var beepLeft = 0
     @Volatile private var thumpLeft = 0
@@ -36,6 +37,11 @@ class SynthAudio {
         thumpLeft = 4000
     }
 
+    /** Window cracking / shattering: bright noise burst plus a ringing tinkle. */
+    fun glassBreak() {
+        glassLeft = 16000
+    }
+
     fun start() {
         try {
             device = Gdx.audio.newAudioDevice(22050, true)
@@ -54,6 +60,8 @@ class SynthAudio {
             var ms = 0L
             var sph = 0.0
             var lp = 0.0
+            var glp = 0.0
+            var gph = 0.0
             val stepLen = (sr * 0.17).toLong()
             while (running) {
                 val vol = master.toDouble()
@@ -94,6 +102,17 @@ class SynthAudio {
                         lp += ((((noise ushr 16) and 0x7fff) / 32768.0 - 0.5) - lp) * 0.15
                         s += lp * 1.6 * (splashLeft / 9000.0)
                         splashLeft--
+                    }
+                    if (glassLeft > 0) {
+                        noise = noise * 1103515245 + 12345
+                        val gn = (((noise ushr 16) and 0x7fff) / 32768.0 - 0.5)
+                        val hp = gn - glp
+                        glp += (gn - glp) * 0.5
+                        val env = glassLeft / 16000.0
+                        gph += (2400.0 + 1800.0 * sin(glassLeft * 0.01)) / sr
+                        if (gph >= 1.0) gph -= 1.0
+                        s += hp * 1.1 * env * env + sin(2.0 * PI * gph) * 0.12 * env
+                        glassLeft--
                     }
                     if (musicOn) {
                         val step = ((ms / stepLen) % melody.size).toInt()

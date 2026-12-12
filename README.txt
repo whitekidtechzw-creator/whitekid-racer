@@ -1,7 +1,31 @@
-WHITEKID RACER v1.2  -  3D anime-style racing game (Kotlin + libGDX)
+WHITEKID RACER v2.0  -  3D anime-style racing game (Kotlin + libGDX)
 Android APK + Desktop jar, built by GitHub Actions (same flow as Whitekid VPN).
 
-NEW IN 1.2
+NEW IN 2.1 (REALISTIC GRAPHICS)
+- Houses rebuilt: tiled gable roofs with ridge caps, foundations, framed glossy windows (some lit), wooden doors with porches,
+  balconies, garages + driveways, chimneys, solar panels, AC units, garden bushes, fences and garden paths. 4 house types.
+- Trees with root flare and layered canopies, roadside bushes, sakura petal rings, paddy fields, patchy grass.
+- Roads: edge lines, asphalt patches, gutters; utility poles with transformers and power lines on Sakura Circuit.
+- Soft ground shadows under houses and trees, a fill light, gradient sky with matching fog/haze, twinkling stars at night,
+  hazy blue mountains with forest belts, glossy car paint and glass with sun highlights, thinner outlines,
+  extra car details (grille, number plate, door seams, mirrors).
+
+NEW IN 2.0
+- New app icon: anime driver in a jacket + anime car (adaptive + round icons), same art on the main menu and desktop window.
+- BREAKING GLASS: the cabin glass cracks at 20% damage, breaks up at 40%, shatters at 65%. Flying glass shards, glass sound,
+  crack overlays on the car, cracked windscreen + wipers in cockpit view. Windows stay broken after repairs.
+- More damage: dented/tilted body, body-panel debris, smoke and fire (as before), CAR STATUS panel (body, tyres, glass).
+- FPS tools: live FPS counter + frame-time graph (F key), FPS limit (30/60/90/120/MAX on desktop, 30/60 on Android),
+  VSync, AUTO QUALITY (drops heavy effects when FPS is low).
+- Realism: automatic 6-speed gearbox with rpm, shift power-cut and torque curve, rpm bar, tyre wear (grip drops),
+  suspension squat/dive, brake lights, headlight beams, skid marks, race start lights.
+- New track NEON HARBOR (skyscrapers, containers, neon pylons) + time trial + 3 new missions + 2 achievements.
+- 2 new cars: KITSUNE RX and ONI HYPER (6 cars, each with its own body kit) + underglow colour choice.
+- Settings: FPS counter/limit, vsync, auto quality, mph/km/h, camera shake.
+- Cockpit camera (C key, 3rd mode) now has dashboard, pillars and a steering wheel that turns.
+
+
+EARLIER: 1.2
 - 4 cars to buy (Sakura Sprinter, Drift Demon, Mud Beast, Thunder GT), each with its own stats and body shape.
 - Time Trial with a GHOST of your best lap (saved on the device), both tracks.
 - Championship: 4 rounds alternating Sakura Circuit and Mud Valley, points table, trophy + prize.
@@ -24,4 +48,4 @@ HOW TO BUILD
 
 CONTROLS
 Android: on-screen buttons (< > steer, GAS, BRAKE, NITRO, DRIFT, R reset)
-Desktop: WASD/Arrows drive, SHIFT nitro, SPACE drift, C camera, R reset, P/ESC pause, M music
+Desktop: WASD/Arrows drive, SHIFT nitro, SPACE drift, C camera, F fps, R reset, P/ESC pause, M music

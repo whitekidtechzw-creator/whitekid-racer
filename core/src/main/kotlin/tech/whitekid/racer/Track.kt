@@ -19,9 +19,10 @@ import kotlin.math.sqrt
 /**
  * kind 0 = Sakura Circuit (asphalt, flat, Japanese town).
  * kind 1 = Mud Valley (dirt rally in the Japanese mountains, hills, rocks, mud, river ford).
+ * kind 2 = Neon Harbor (night-style street circuit between glowing skyscrapers and shipping containers).
  */
 class Track(val kind: Int) {
-    val half: Float = if (kind == 0) 8f else 9f
+    val half: Float = if (kind == 1) 9f else 8f
     val n: Int
     val xs: FloatArray
     val zs: FloatArray
@@ -32,7 +33,14 @@ class Track(val kind: Int) {
     val length: Float
 
     init {
-        val cp = if (kind == 0) arrayOf(
+        val cp: Array<FloatArray> = if (kind == 2) arrayOf(
+            floatArrayOf(0f, -180f), floatArrayOf(120f, -200f), floatArrayOf(240f, -160f),
+            floatArrayOf(280f, -60f), floatArrayOf(220f, 20f), floatArrayOf(280f, 110f),
+            floatArrayOf(200f, 190f), floatArrayOf(80f, 170f), floatArrayOf(20f, 100f),
+            floatArrayOf(-60f, 150f), floatArrayOf(-170f, 200f), floatArrayOf(-270f, 130f),
+            floatArrayOf(-250f, 20f), floatArrayOf(-300f, -80f), floatArrayOf(-210f, -150f),
+            floatArrayOf(-100f, -120f)
+        ) else if (kind == 0) arrayOf(
             floatArrayOf(0f, -200f), floatArrayOf(150f, -220f), floatArrayOf(300f, -150f),
             floatArrayOf(340f, 0f), floatArrayOf(260f, 120f), floatArrayOf(120f, 100f),
             floatArrayOf(40f, 180f), floatArrayOf(-100f, 260f), floatArrayOf(-250f, 200f),
@@ -92,7 +100,7 @@ class Track(val kind: Int) {
 
     /** Terrain height. Flat for the circuit, rolling hills for Mud Valley. */
     fun hAt(x: Float, z: Float): Float {
-        if (kind == 0) return 0f
+        if (kind != 1) return 0f
         val e = max(abs(x), abs(z))
         val fade = ((740f - e) / 120f).coerceIn(0f, 1f)
         return (5f * sin(x * 0.009f + 1f) * cos(z * 0.011f) + 3f * sin(z * 0.017f - x * 0.006f) +
@@ -258,16 +266,17 @@ class World(private val t: Track, high: Boolean) {
     }
 
     init {
-        val rnd = Random(if (t.kind == 0) 7L else 11L)
+        val rnd = Random(if (t.kind == 0) 7L else if (t.kind == 1) 11L else 23L)
         val mb = ModelBuilder()
         mb.begin()
         mb.node()
         val n = t.n
         val rally = t.kind == 1
+        val city = t.kind == 2
 
         // ---------------- ground ----------------
         if (!rally) {
-            val g = mb.part("ground", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.36f, 0.78f, 0.30f))
+            val g = mb.part("ground", GL20.GL_TRIANGLES, Gfx.ATTR, if (city) Gfx.mat(0.17f, 0.19f, 0.25f) else Gfx.mat(0.36f, 0.78f, 0.30f))
             g.setVertexTransform(null)
             g.rect(-3000f, 0f, -3000f, -3000f, 0f, 3000f, 3000f, 0f, 3000f, 3000f, 0f, -3000f, 0f, 1f, 0f)
         } else {
@@ -326,6 +335,24 @@ class World(private val t: Track, high: Boolean) {
             }
         }
 
+        // road details: edge lines, lighter asphalt patches, gutters
+        if (!rally) {
+            val edge = mb.part("edgeLine", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.95f, 0.95f, 0.95f))
+            edge.setVertexTransform(null)
+            val patch = mb.part("roadPatch", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.26f, 0.28f, 0.34f))
+            patch.setVertexTransform(null)
+            val gut = mb.part("gutter", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.5f, 0.5f, 0.53f))
+            gut.setVertexTransform(null)
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                t.strip(edge, i, j, -t.half + 0.5f, -t.half + 0.8f, 0.17f)
+                t.strip(edge, i, j, t.half - 0.8f, t.half - 0.5f, 0.17f)
+                if ((i / 7) % 2 == 1) t.strip(patch, i, j, -t.half + 1.2f, t.half - 1.2f, 0.16f)
+                t.strip(gut, i, j, t.half + 1.3f, t.half + 2.6f, 0.12f)
+                t.strip(gut, i, j, -t.half - 2.6f, -t.half - 1.3f, 0.12f)
+            }
+        }
+
         val chB = mb.part("chkB", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.05f, 0.05f, 0.08f))
         chB.setVertexTransform(null)
         for (k in 0 until 8) {
@@ -373,8 +400,8 @@ class World(private val t: Track, high: Boolean) {
         }
 
         // ---------------- houses ----------------
-        val nHouses = if (rally) (if (high) 9 else 4) else (if (high) 26 else 12)
-        val nTrees = if (high) (if (rally) 300 else 260) else (if (rally) 130 else 110)
+        val nHouses = if (city) 0 else if (rally) (if (high) 9 else 4) else (if (high) 26 else 12)
+        val nTrees = if (city) (if (high) 40 else 15) else if (high) (if (rally) 300 else 260) else (if (rally) 130 else 110)
         val rawHouses = scatter(rnd, nHouses, 22f, 60f, 20f, ArrayList<FloatArray>(), 0f, 18f)
         val houses = ArrayList<FloatArray>()
         for (a in rawHouses) {
@@ -397,36 +424,140 @@ class World(private val t: Track, high: Boolean) {
             floatArrayOf(0.55f, 0.38f, 0.22f), floatArrayOf(0.62f, 0.46f, 0.3f),
             floatArrayOf(0.5f, 0.35f, 0.25f), floatArrayOf(0.66f, 0.5f, 0.34f)
         ) else arrayOf(
-            floatArrayOf(1f, 0.95f, 0.85f), floatArrayOf(0.9f, 0.95f, 1f),
-            floatArrayOf(1f, 0.9f, 0.9f), floatArrayOf(0.92f, 1f, 0.92f)
+            floatArrayOf(0.96f, 0.93f, 0.85f), floatArrayOf(0.88f, 0.92f, 0.96f),
+            floatArrayOf(0.95f, 0.88f, 0.86f), floatArrayOf(0.9f, 0.94f, 0.88f)
         )
+        // Houses: type 0 one-storey, 1 two-storey with balcony, 2 two-storey with solar roof, 3 one-storey with garage.
+        val hw = 9f
+        val hd = 8f
+        val roofDeg = 26f
+        val tanT = 0.4877f
+        val roofHd = 4.9f
+        val slabD = 5.45f
+        val hl = { a: FloatArray, lx: Float, ly: Float, lz: Float -> Gfx.local(a[0], a[1], a[2], lx, ly, lz, t.hAt(a[0], a[1])) }
+        fun isTwo(a: FloatArray): Boolean = a[3].toInt() == 1 || a[3].toInt() == 2
+        fun isGar(a: FloatArray): Boolean = a[3].toInt() == 3
+        fun topY(a: FloatArray): Float = 0.5f + (if (isTwo(a)) 5.6f else 2.8f)
+        fun doorX(a: FloatArray): Float = if (isGar(a)) -0.8f else 0f
+        val fz = hd / 2f + 0.03f
+
+        // ground shadows (sun is low in the north-east, shadows fall south-west)
+        chunk(mb, Gfx.shadowMat(), houses) { p, a ->
+            Gfx.boxIn(p, Gfx.tm(a[0] - 3.2f, t.hAt(a[0], a[1]) + 0.07f, a[1] - 2f, a[2]), hw + 2.5f, 0.02f, hd + 2.5f)
+        }
+        // foundation, porch step, garden path, fence, driveway
+        chunk(mb, Gfx.mat(0.62f, 0.62f, 0.64f), houses) { p, a ->
+            Gfx.boxIn(p, hl(a, 0f, 0.25f, 0f), hw + 0.4f, 0.5f, hd + 0.4f)
+            Gfx.boxIn(p, hl(a, doorX(a), 0.15f, hd / 2f + 0.6f), 2.2f, 0.3f, 1.2f)
+            Gfx.boxIn(p, hl(a, doorX(a), 0.06f, hd / 2f + 2.2f), 1.2f, 0.12f, 2.6f)
+            if (isGar(a)) {
+                Gfx.boxIn(p, hl(a, 2.6f, 0.04f, hd / 2f + 6.5f), 3.8f, 0.08f, 13f)
+            } else {
+                for (sx in floatArrayOf(-1f, 1f)) {
+                    Gfx.boxIn(p, hl(a, sx * 4.1f, 0.5f, hd / 2f + 3.4f), 5.8f, 1.0f, 0.3f)
+                    Gfx.boxIn(p, hl(a, sx * 1.2f, 0.75f, hd / 2f + 3.4f), 0.35f, 1.5f, 0.35f)
+                }
+            }
+        }
+        // walls + gable ends
         for (c in 0 until 4) {
             val list = houses.filter { it[3].toInt() == c }
             val wc = wallCols[c]
             chunk(mb, Gfx.mat(wc[0], wc[1], wc[2]), list) { p, a ->
-                Gfx.boxIn(p, Gfx.tm(a[0], t.hAt(a[0], a[1]) + 2.5f, a[1], a[2]), 8f, 5f, 8f)
+                val fl = if (isTwo(a)) 2 else 1
+                Gfx.boxIn(p, hl(a, 0f, 0.5f + 1.4f * fl, 0f), hw, 2.8f * fl, hd)
+                val wt = topY(a)
+                for (sx in floatArrayOf(-1f, 1f)) {
+                    Gfx.boxIn(p, hl(a, sx * (hw / 2f - 0.1f), wt + 0.4f, 0f), 0.2f, 0.8f, hd * 0.9f)
+                    Gfx.boxIn(p, hl(a, sx * (hw / 2f - 0.1f), wt + 1.2f, 0f), 0.2f, 0.8f, hd * 0.62f)
+                    Gfx.boxIn(p, hl(a, sx * (hw / 2f - 0.1f), wt + 2.0f, 0f), 0.2f, 0.8f, hd * 0.34f)
+                }
             }
         }
+        // roofs: tiled gable roof with ridge cap, porch roof
         for (c in 0 until 2) {
             val list = houses.filter { it[3].toInt() % 2 == c }
-            val rc = if (c == 0) floatArrayOf(0.25f, 0.3f, 0.45f) else floatArrayOf(0.7f, 0.3f, 0.2f)
-            chunk(mb, Gfx.mat(rc[0], rc[1], rc[2]), list) { p, a ->
-                val hy = t.hAt(a[0], a[1])
-                Gfx.coneIn(p, Gfx.tm(a[0], hy + 6.6f, a[1], a[2] + 45f), 11.4f, 3.2f, 11.4f, 4)
-                Gfx.coneIn(p, Gfx.tm(a[0], hy + 5.2f, a[1], a[2] + 45f), 12.6f, 1.2f, 12.6f, 4)
+            val rc = if (c == 0) floatArrayOf(0.2f, 0.23f, 0.3f) else floatArrayOf(0.48f, 0.24f, 0.2f)
+            chunk(mb, Gfx.matShiny(rc[0], rc[1], rc[2], 20f), list) { p, a ->
+                val wt = topY(a)
+                val cy = wt + roofHd / 2f * tanT + 0.12f
+                Gfx.boxIn(p, hl(a, 0f, cy, roofHd / 2f).rotate(Vector3.X, roofDeg), hw + 1.4f, 0.28f, slabD)
+                Gfx.boxIn(p, hl(a, 0f, cy, -roofHd / 2f).rotate(Vector3.X, -roofDeg), hw + 1.4f, 0.28f, slabD)
+                Gfx.boxIn(p, hl(a, 0f, wt + 2.58f, 0f), hw + 1.5f, 0.3f, 0.5f)
+                Gfx.boxIn(p, hl(a, doorX(a), 3.0f, hd / 2f + 0.8f), 2.6f, 0.14f, 1.6f)
             }
         }
-        chunk(mb, Gfx.glow(1f, 0.9f, 0.5f), houses) { p, a ->
-            val hy = t.hAt(a[0], a[1])
-            Gfx.boxIn(p, Gfx.local(a[0], a[1], a[2], -2f, 3f, 4.02f, hy), 1.6f, 1.6f, 0.2f)
-            Gfx.boxIn(p, Gfx.local(a[0], a[1], a[2], 2f, 3f, 4.02f, hy), 1.6f, 1.6f, 0.2f)
+        // white trim: door + window frames, floor band, porch posts, balcony rails
+        chunk(mb, Gfx.mat(0.95f, 0.95f, 0.93f), houses) { p, a ->
+            val dx = doorX(a)
+            Gfx.boxIn(p, hl(a, dx, 1.7f, fz), 1.4f, 2.4f, 0.1f)
+            val wxs = if (isGar(a)) floatArrayOf(-3.3f) else floatArrayOf(-2.8f, 2.8f)
+            for (sx in wxs) Gfx.boxIn(p, hl(a, sx, 2.0f, fz), 1.9f, 1.4f, 0.1f)
+            for (sx in floatArrayOf(-1f, 1f)) {
+                Gfx.boxIn(p, hl(a, sx * (hw / 2f + 0.03f), 2.0f, 0f), 0.1f, 1.4f, 1.8f)
+                Gfx.boxIn(p, hl(a, dx + sx * 1.1f, 1.75f, hd / 2f + 1.5f), 0.15f, 2.5f, 0.15f)
+                if (isTwo(a)) {
+                    Gfx.boxIn(p, hl(a, sx * 2.8f, 4.8f, fz), 1.9f, 1.4f, 0.1f)
+                    Gfx.boxIn(p, hl(a, sx * (hw / 2f + 0.03f), 4.8f, 0f), 0.1f, 1.4f, 1.8f)
+                }
+            }
+            if (isTwo(a)) Gfx.boxIn(p, hl(a, 0f, 3.3f, 0f), hw + 0.2f, 0.18f, hd + 0.2f)
+            if (a[3].toInt() == 1) {
+                Gfx.boxIn(p, hl(a, 0f, 4.5f, fz), 2.8f, 2.4f, 0.1f)
+                Gfx.boxIn(p, hl(a, 0f, 4.3f, hd / 2f + 1.25f), 3.4f, 0.08f, 0.08f)
+                for (k in 0..4) Gfx.boxIn(p, hl(a, -1.6f + k * 0.8f, 3.85f, hd / 2f + 1.25f), 0.07f, 0.9f, 0.07f)
+            }
         }
-        chunk(mb, Gfx.mat(0.4f, 0.25f, 0.15f), houses) { p, a ->
-            Gfx.boxIn(p, Gfx.local(a[0], a[1], a[2], 0f, 1.2f, 4.02f, t.hAt(a[0], a[1])), 1.4f, 2.4f, 0.2f)
+        // glass (dark, glossy) and warm lit windows
+        chunk(mb, Gfx.matShiny(0.24f, 0.36f, 0.5f, 70f), houses) { p, a ->
+            for (sx in floatArrayOf(-1f, 1f)) {
+                Gfx.boxIn(p, hl(a, sx * (hw / 2f + 0.04f), 2.0f, 0f), 0.14f, 1.2f, 1.6f)
+                if (isTwo(a)) {
+                    Gfx.boxIn(p, hl(a, sx * 2.8f, 4.8f, fz + 0.02f), 1.65f, 1.15f, 0.14f)
+                    Gfx.boxIn(p, hl(a, sx * (hw / 2f + 0.04f), 4.8f, 0f), 0.14f, 1.2f, 1.6f)
+                }
+            }
+            if (a[3].toInt() == 1) Gfx.boxIn(p, hl(a, 0f, 4.5f, fz + 0.02f), 2.5f, 2.1f, 0.14f)
+        }
+        chunk(mb, Gfx.glow(1f, 0.88f, 0.5f), houses) { p, a ->
+            val wxs = if (isGar(a)) floatArrayOf(-3.3f) else floatArrayOf(-2.8f, 2.8f)
+            for (sx in wxs) Gfx.boxIn(p, hl(a, sx, 2.0f, fz + 0.02f), 1.65f, 1.15f, 0.14f)
+            Gfx.boxIn(p, hl(a, doorX(a), 3.2f, fz + 0.1f), 0.35f, 0.2f, 0.15f)
+        }
+        // wooden front door
+        chunk(mb, Gfx.mat(0.35f, 0.2f, 0.12f), houses) { p, a ->
+            Gfx.boxIn(p, hl(a, doorX(a), 1.55f, fz + 0.04f), 1.1f, 2.1f, 0.14f)
+        }
+        // garage shutters, balcony slab, air-conditioner units
+        chunk(mb, Gfx.mat(0.82f, 0.84f, 0.87f), houses) { p, a ->
+            if (isGar(a)) Gfx.boxIn(p, hl(a, 2.6f, 1.7f, fz + 0.03f), 3.6f, 2.4f, 0.12f)
+            if (a[3].toInt() == 1) Gfx.boxIn(p, hl(a, 0f, 3.3f, hd / 2f + 0.65f), 3.4f, 0.18f, 1.3f)
+            Gfx.boxIn(p, hl(a, hw / 2f + 0.3f, 0.9f, -1.5f), 0.45f, 0.7f, 0.9f)
+        }
+        // brick chimneys and solar panels
+        chunk(mb, Gfx.mat(0.55f, 0.3f, 0.25f), houses.filter { it[3].toInt() == 0 || it[3].toInt() == 3 }) { p, a ->
+            Gfx.boxIn(p, hl(a, 2.5f, topY(a) + 2.0f, -1.0f), 0.9f, 2.2f, 0.9f)
+        }
+        chunk(mb, Gfx.matShiny(0.06f, 0.1f, 0.28f, 70f), houses.filter { it[3].toInt() == 2 }) { p, a ->
+            val cy = topY(a) + roofHd / 2f * tanT + 0.32f
+            for (sx in floatArrayOf(-2f, 1.6f)) {
+                Gfx.boxIn(p, hl(a, sx, cy, roofHd / 2f).rotate(Vector3.X, roofDeg), 3.2f, 0.08f, 3.0f)
+            }
+        }
+        // garden bushes
+        chunk(mb, Gfx.mat(0.17f, 0.48f, 0.2f), houses) { p, a ->
+            for (sx in floatArrayOf(-1f, 1f)) {
+                if (!(isGar(a) && sx > 0f)) Gfx.ellIn(p, hl(a, sx * (hw / 2f - 0.5f), 0.9f, hd / 2f + 1.2f), 2.0f, 1.5f, 1.6f, 8, 6)
+            }
+        }
+        chunk(mb, Gfx.mat(0.26f, 0.6f, 0.28f), houses) { p, a ->
+            for (sx in floatArrayOf(-1f, 1f)) {
+                if (!(isGar(a) && sx > 0f)) Gfx.ellIn(p, hl(a, sx * (hw / 2f - 1.3f), 0.8f, hd / 2f + 1.6f), 1.3f, 1.1f, 1.2f, 8, 6)
+            }
         }
 
         // ---------------- pagodas + stone lanterns (Japanese circuit) ----------------
-        if (!rally) {
+        if (!rally && !city) {
             val pagodas = scatter(rnd, 2, 40f, 75f, 32f, houses, 25f, 60f)
             for (a in pagodas) obs(a[0], a[1], 6f, 2)
             chunk(mb, Gfx.mat(0.85f, 0.2f, 0.2f), pagodas) { p, a ->
@@ -466,35 +597,182 @@ class World(private val t: Track, high: Boolean) {
             }
         }
 
+        // ---------------- Neon Harbor: skyscrapers, containers, neon pylons ----------------
+        if (city) {
+            val raw = scatter(rnd, if (high) 46 else 22, 22f, 80f, 20f, houses, 0f, 24f)
+            val towers = ArrayList<FloatArray>()
+            for (a in raw) {
+                val wdt = 11f + a[2] * 4f + a[4] * 3f
+                val hgt = 22f + a[4] * 20f + a[2] * 18f
+                towers.add(floatArrayOf(a[0], a[1], wdt, hgt, a[4], a[3]))
+                obs(a[0], a[1], wdt * 0.62f, 2)
+            }
+            val towerCols = arrayOf(
+                floatArrayOf(0.1f, 0.12f, 0.22f), floatArrayOf(0.16f, 0.12f, 0.28f), floatArrayOf(0.08f, 0.16f, 0.24f)
+            )
+            val neonCols = arrayOf(
+                floatArrayOf(0.1f, 0.95f, 1f), floatArrayOf(1f, 0.3f, 0.72f), floatArrayOf(1f, 0.9f, 0.2f)
+            )
+            for (c in 0 until 3) {
+                val list = towers.filter { it[4].toInt() == c }
+                chunk(mb, Gfx.mat(towerCols[c][0], towerCols[c][1], towerCols[c][2]), list) { p, a ->
+                    Gfx.boxIn(p, Gfx.tm(a[0], a[3] / 2f, a[1], a[5]), a[2], a[3], a[2])
+                }
+                chunk(mb, Gfx.glow(neonCols[c][0], neonCols[c][1], neonCols[c][2]), list) { p, a ->
+                    for (k in 1..3) {
+                        Gfx.boxIn(p, Gfx.tm(a[0], a[3] * (0.2f * k + 0.1f), a[1], a[5]), a[2] + 0.25f, 0.9f, a[2] + 0.25f)
+                    }
+                    Gfx.boxIn(p, Gfx.tm(a[0], a[3] + 1.2f, a[1], a[5]), 0.8f, 2.4f, 0.8f)
+                }
+            }
+            val conts = scatter(rnd, if (high) 14 else 6, 18f, 45f, 16f, towers, 20f, 14f)
+            for (a in conts) obs(a[0], a[1], 4f, 2)
+            val contCols = arrayOf(
+                floatArrayOf(0.85f, 0.25f, 0.2f), floatArrayOf(0.2f, 0.45f, 0.85f), floatArrayOf(0.9f, 0.75f, 0.2f)
+            )
+            for (c in 0 until 3) {
+                val list = conts.filter { it[4].toInt() == c }
+                chunk(mb, Gfx.mat(contCols[c][0], contCols[c][1], contCols[c][2]), list) { p, a ->
+                    Gfx.boxIn(p, Gfx.tm(a[0], 1.4f, a[1], a[3]), 6f, 2.8f, 2.5f)
+                    Gfx.boxIn(p, Gfx.tm(a[0] + 0.3f, 4.2f, a[1], a[3]), 6f, 2.8f, 2.5f)
+                }
+            }
+            val pylons = ArrayList<FloatArray>()
+            var pi = 0
+            while (pi < n) {
+                val side = if ((pi / 10) % 2 == 0) 1f else -1f
+                val off = side * (t.half + 3.2f)
+                val qx = t.xs[pi] + t.tz[pi] * off
+                val qz = t.zs[pi] - t.tx[pi] * off
+                pylons.add(floatArrayOf(qx, qz, 0f, 0f, 0f))
+                obs(qx, qz, 0.7f, 2)
+                pi += 10
+            }
+            chunk(mb, Gfx.mat(0.25f, 0.27f, 0.34f), pylons) { p, a ->
+                Gfx.cylIn(p, Gfx.tm(a[0], 3.5f, a[1]), 0.5f, 7f, 0.5f, 6)
+            }
+            chunk(mb, Gfx.glow(1f, 0.3f, 0.72f), pylons) { p, a ->
+                Gfx.boxIn(p, Gfx.tm(a[0], 7.2f, a[1]), 1.4f, 0.5f, 1.4f)
+            }
+        }
+
+        // ---------------- ground variation, paddy fields, roadside bushes ----------------
+        if (!rally && !city) {
+            val patches = scatter(rnd, if (high) 34 else 14, 14f, 150f, 14f, ArrayList<FloatArray>(), 0f, 24f)
+            for (c in 0 until 2) {
+                val list = patches.filter { it[4].toInt() % 2 == c }
+                val pc = if (c == 0) floatArrayOf(0.31f, 0.7f, 0.26f) else floatArrayOf(0.42f, 0.83f, 0.34f)
+                chunk(mb, Gfx.mat(pc[0], pc[1], pc[2]), list) { p, a ->
+                    Gfx.cylIn(p, Gfx.tm(a[0], 0.04f, a[1]), a[2] * 40f, 0.02f, a[2] * 40f, 14)
+                }
+            }
+            val paddies = scatter(rnd, if (high) 8 else 3, 40f, 130f, 30f, houses, 24f, 70f)
+            chunk(mb, Gfx.mat(0.6f, 0.78f, 0.4f), paddies) { p, a ->
+                Gfx.boxIn(p, Gfx.tm(a[0], 0.07f, a[1], a[3]), 36f, 0.05f, 26f)
+            }
+            chunk(mb, Gfx.mat(0.34f, 0.6f, 0.3f), paddies) { p, a ->
+                for (k in -2..2) Gfx.boxIn(p, Gfx.local(a[0], a[1], a[3], k * 6f, 0.11f, 0f, 0f), 0.6f, 0.04f, 26f)
+            }
+        }
+        val bushes = scatter(rnd, if (high) 70 else 25, 10f, 17f, 10f, houses, 8f, 5f)
+        for (c in 0 until 3) {
+            val list = bushes.filter { it[4].toInt() == c }
+            val bc = arrayOf(floatArrayOf(0.15f, 0.45f, 0.2f), floatArrayOf(0.22f, 0.55f, 0.24f), floatArrayOf(0.3f, 0.62f, 0.3f))[c]
+            chunk(mb, Gfx.mat(bc[0], bc[1], bc[2]), list) { p, a ->
+                val s = a[2]
+                val hy = t.hAt(a[0], a[1])
+                Gfx.ellIn(p, Gfx.tm(a[0], hy + 0.6f * s, a[1]), 2.0f * s, 1.3f * s, 1.8f * s, 7, 5)
+                Gfx.ellIn(p, Gfx.tm(a[0] + 0.9f * s, hy + 0.5f * s, a[1] + 0.4f * s), 1.3f * s, 1.0f * s, 1.2f * s, 7, 5)
+            }
+        }
+        if (!rally && !city) {
+            val poles = ArrayList<FloatArray>()
+            var qi = 3
+            while (qi < n) {
+                val off = -(t.half + 6f)
+                val qx = t.xs[qi] + t.tz[qi] * off
+                val qz = t.zs[qi] - t.tx[qi] * off
+                poles.add(floatArrayOf(qx, qz, t.yawAt(qi), 0f, if ((qi / 9) % 3 == 0) 1f else 0f))
+                obs(qx, qz, 0.6f, 2)
+                qi += 9
+            }
+            val wires = ArrayList<FloatArray>()
+            for (k in 0 until poles.size) {
+                val pa = poles[k]
+                val pb = poles[(k + 1) % poles.size]
+                val ddx = pb[0] - pa[0]
+                val ddz = pb[1] - pa[1]
+                val wl = sqrt(ddx * ddx + ddz * ddz)
+                wires.add(floatArrayOf((pa[0] + pb[0]) / 2f, (pa[1] + pb[1]) / 2f, Math.toDegrees(atan2(ddx.toDouble(), ddz.toDouble())).toFloat(), wl, 0f))
+            }
+            chunk(mb, Gfx.mat(0.55f, 0.55f, 0.54f), poles) { p, a ->
+                Gfx.cylIn(p, Gfx.tm(a[0], 4.75f, a[1]), 0.35f, 9.5f, 0.35f, 8)
+                Gfx.boxIn(p, Gfx.tm(a[0], 9.0f, a[1], a[2]), 2.4f, 0.15f, 0.15f)
+            }
+            chunk(mb, Gfx.mat(0.42f, 0.48f, 0.43f), poles.filter { it[4] > 0.5f }) { p, a ->
+                Gfx.cylIn(p, Gfx.tm(a[0], 8.0f, a[1]), 1.0f, 1.1f, 1.0f, 8)
+            }
+            chunk(mb, Gfx.mat(0.08f, 0.08f, 0.1f), wires) { p, a ->
+                for (sx in floatArrayOf(-1f, 1f)) Gfx.boxIn(p, Gfx.local(a[0], a[1], a[2], sx, 8.9f, 0f, 0f), 0.05f, 0.05f, a[3])
+            }
+        }
+
         // ---------------- trees ----------------
         val trees = scatter(rnd, nTrees, 11.5f, 90f, 11f, houses, 9f, 3.5f)
         for (a in trees) {
-            a[4] = if (!rally) (if (rnd.nextFloat() < 0.5f) 2f else rnd.nextInt(2).toFloat())
+            a[4] = if (city) 1f else if (!rally) (if (rnd.nextFloat() < 0.5f) 2f else rnd.nextInt(2).toFloat())
             else (if (rnd.nextFloat() < 0.75f) 0f else 1f)
             obs(a[0], a[1], 1.3f * a[2], 0)
         }
-        chunk(mb, Gfx.mat(0.45f, 0.28f, 0.16f), trees) { p, a ->
+        chunk(mb, Gfx.shadowMat(), trees) { p, a ->
             val s = a[2]
-            Gfx.cylIn(p, Gfx.tm(a[0], t.hAt(a[0], a[1]) + 1.25f * s, a[1]), 0.7f * s, 2.5f * s, 0.7f * s, 6)
+            Gfx.ellIn(p, Gfx.tm(a[0] - 1.6f * s, t.hAt(a[0], a[1]) + 0.07f, a[1] - 1.1f * s), 6.5f * s, 0.02f, 5f * s, 8, 4)
+        }
+        chunk(mb, Gfx.mat(0.42f, 0.27f, 0.16f), trees) { p, a ->
+            val s = a[2]
+            val by = t.hAt(a[0], a[1])
+            Gfx.cylIn(p, Gfx.tm(a[0], by + 1.3f * s, a[1]), 0.65f * s, 2.6f * s, 0.65f * s, 7)
+            Gfx.coneIn(p, Gfx.tm(a[0], by + 0.5f * s, a[1]), 1.4f * s, 1.0f * s, 1.4f * s, 7)
         }
         val pines = trees.filter { it[4].toInt() == 0 }
         val rounds = trees.filter { it[4].toInt() == 1 }
         val sakura = trees.filter { it[4].toInt() == 2 }
-        chunk(mb, Gfx.mat(0.1f, 0.55f, 0.3f), pines) { p, a ->
+        val pineR = floatArrayOf(4.2f, 3.4f, 2.6f, 1.7f)
+        val pineH = floatArrayOf(3.4f, 3.0f, 2.6f, 2.2f)
+        val pineY = floatArrayOf(3.0f, 4.6f, 6.0f, 7.3f)
+        for (shade in 0..1) {
+            val pc = if (shade == 0) floatArrayOf(0.07f, 0.34f, 0.2f) else floatArrayOf(0.12f, 0.48f, 0.27f)
+            chunk(mb, Gfx.mat(pc[0], pc[1], pc[2]), pines) { p, a ->
+                val s = a[2]
+                val hy = t.hAt(a[0], a[1])
+                var k = shade
+                while (k < 4) {
+                    Gfx.coneIn(p, Gfx.tm(a[0], hy + pineY[k] * s, a[1], k * 30f), pineR[k] * s, pineH[k] * s, pineR[k] * s, 8)
+                    k += 2
+                }
+            }
+        }
+        chunk(mb, Gfx.mat(0.2f, 0.6f, 0.22f), rounds) { p, a ->
+            val s = a[2]
+            Gfx.ellIn(p, Gfx.tm(a[0], t.hAt(a[0], a[1]) + 4.4f * s, a[1]), 4.4f * s, 3.8f * s, 4.4f * s, 9, 6)
+        }
+        chunk(mb, Gfx.mat(0.3f, 0.72f, 0.28f), rounds) { p, a ->
             val s = a[2]
             val hy = t.hAt(a[0], a[1])
-            Gfx.coneIn(p, Gfx.tm(a[0], hy + 4.2f * s, a[1]), 3.6f * s, 4.2f * s, 3.6f * s, 7)
-            Gfx.coneIn(p, Gfx.tm(a[0], hy + 6.4f * s, a[1]), 2.5f * s, 3.4f * s, 2.5f * s, 7)
+            Gfx.ellIn(p, Gfx.tm(a[0] + 1.2f * s, hy + 5.2f * s, a[1] + 0.5f * s), 3.0f * s, 2.6f * s, 3.0f * s, 8, 6)
+            Gfx.ellIn(p, Gfx.tm(a[0] - 1.1f * s, hy + 5.0f * s, a[1] - 0.7f * s), 2.8f * s, 2.4f * s, 2.8f * s, 8, 6)
         }
-        chunk(mb, Gfx.mat(0.25f, 0.75f, 0.25f), rounds) { p, a ->
-            val s = a[2]
-            Gfx.ellIn(p, Gfx.tm(a[0], t.hAt(a[0], a[1]) + 4.4f * s, a[1]), 4.2f * s, 3.8f * s, 4.2f * s, 8, 6)
-        }
-        chunk(mb, Gfx.mat(1f, 0.6f, 0.78f), sakura) { p, a ->
+        chunk(mb, Gfx.mat(1f, 0.62f, 0.78f), sakura) { p, a ->
             val s = a[2]
             val hy = t.hAt(a[0], a[1])
-            Gfx.ellIn(p, Gfx.tm(a[0], hy + 4.6f * s, a[1]), 5.4f * s, 4.2f * s, 5.4f * s, 8, 6)
+            Gfx.ellIn(p, Gfx.tm(a[0], hy + 4.6f * s, a[1]), 5.4f * s, 4.2f * s, 5.4f * s, 9, 6)
             Gfx.ellIn(p, Gfx.tm(a[0] + 1.4f * s, hy + 5.6f * s, a[1] + 0.6f * s), 3.5f * s, 3f * s, 3.5f * s, 8, 6)
+        }
+        chunk(mb, Gfx.mat(1f, 0.8f, 0.9f), sakura) { p, a ->
+            val s = a[2]
+            val hy = t.hAt(a[0], a[1])
+            Gfx.ellIn(p, Gfx.tm(a[0] - 1.5f * s, hy + 5.2f * s, a[1] - 0.8f * s), 3.2f * s, 2.6f * s, 3.2f * s, 8, 6)
+            Gfx.cylIn(p, Gfx.tm(a[0], hy + 0.08f, a[1]), 7f * s, 0.04f, 7f * s, 12)
         }
 
         // ---------------- rocks, stones, mud water (off-road) ----------------
@@ -543,7 +821,7 @@ class World(private val t: Track, high: Boolean) {
         }
 
         // ---------------- Mt. Fuji, mountains, clouds ----------------
-        val fuji = mb.part("fuji", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.42f, 0.5f, 0.82f))
+        val fuji = mb.part("fuji", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.4f, 0.48f, 0.68f))
         Gfx.coneIn(fuji, Gfx.tm(-300f, 225f, 900f), 800f, 450f, 800f, 16)
         val fujiSnow = mb.part("fujiSnow", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.98f, 0.98f, 1f))
         Gfx.coneIn(fujiSnow, Gfx.tm(-300f, 348f, 900f), 360f, 205f, 360f, 16)
@@ -559,8 +837,10 @@ class World(private val t: Track, high: Boolean) {
                 )
             )
         }
-        val mp = mb.part("mount", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.45f, 0.55f, 0.85f))
+        val mp = mb.part("mount", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.36f, 0.46f, 0.6f))
         for (a in mount) Gfx.coneIn(mp, Gfx.tm(a[0], a[3] / 2f, a[1]), a[2], a[3], a[2], 10)
+        val forest = mb.part("forest", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.17f, 0.34f, 0.26f))
+        for (a in mount) Gfx.coneIn(forest, Gfx.tm(a[0], a[3] * 0.25f, a[1]), a[2] * 1.25f, a[3] * 0.5f, a[2] * 1.25f, 10)
         val sp = mb.part("snow", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.97f, 0.97f, 1f))
         for (a in mount) Gfx.coneIn(sp, Gfx.tm(a[0], a[3] * 0.85f, a[1]), a[2] * 0.3f, a[3] * 0.3f, a[2] * 0.3f, 10)
 
