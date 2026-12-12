@@ -1,0 +1,50 @@
+name: Build Whitekid Racer
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate project (extracted files or a zip in the repo)
+        run: |
+          if [ -f settings.gradle ]; then
+            echo "DIR=." >> $GITHUB_ENV
+          else
+            f=$(ls *.zip | head -n1)
+            mkdir -p _proj
+            unzip -q -o "$f" -d _proj
+            d=$(dirname "$(find _proj -name settings.gradle | head -n1)")
+            echo "DIR=$d" >> $GITHUB_ENV
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android APK and desktop jar
+        working-directory: ${{ env.DIR }}
+        run: gradle --no-daemon :android:assembleDebug :desktop:jar
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Whitekid-Racer-APK
+          path: ${{ env.DIR }}/android/build/outputs/apk/debug/*.apk
+
+      - name: Upload desktop jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Whitekid-Racer-Desktop
+          path: ${{ env.DIR }}/desktop/build/libs/WhitekidRacer-Desktop.jar
