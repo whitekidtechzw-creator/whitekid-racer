@@ -14,6 +14,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.g3d.Environment
+import com.badlogic.gdx.graphics.g3d.Material
 import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.ModelBatch
 import com.badlogic.gdx.graphics.g3d.ModelInstance
@@ -47,8 +48,8 @@ class CarGfx(
     val oinst: ModelInstance? = if (outline != null) ModelInstance(outline) else null
     val ginst: ModelInstance? = if (glass != null) ModelInstance(glass) else null
     val kinst: ModelInstance? = if (kit != null) ModelInstance(kit) else null
-    val paintMat: Material? = if (paintId != null) inst.getMaterial(paintId) else null
-    val glassMat: Material? = if (glassId != null) inst.getMaterial(glassId) else null
+    val paintMat: com.badlogic.gdx.graphics.g3d.Material? = if (paintId != null) inst.getMaterial(paintId) else null
+    val glassMat: com.badlogic.gdx.graphics.g3d.Material? = if (glassId != null) inst.getMaterial(glassId) else null
     val glassBase = Color(0.03f, 0.03f, 0.04f, 1f)
 
     init {
