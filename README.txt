@@ -1,6 +1,13 @@
 WHITEKID RACER v2.0  -  3D anime-style racing game (Kotlin + libGDX)
 Android APK + Desktop jar, built by GitHub Actions (same flow as Whitekid VPN).
 
+NEW IN 2.2 (REAL 3D CAR MODELS)
+- Cars are now real 3D models loaded from .obj files (assets/models): Kenney race car for Sakura Sprinter, Drift Demon, Mud Beast
+  and Quaternius sports car for Thunder GT, Kitsune RX, Oni Hyper. Paint colour, damage tint and neon underglow still work.
+- The window glass of each model cracks, frosts over and shatters, with crack lines generated on the model's real windows.
+- If a model fails to load the game falls back to the old built-in cars.
+- Models are CC0 (see models/CREDITS.txt).
+
 NEW IN 2.1 (REALISTIC GRAPHICS)
 - Houses rebuilt: tiled gable roofs with ridge caps, foundations, framed glossy windows (some lit), wooden doors with porches,
   balconies, garages + driveways, chimneys, solar panels, AC units, garden bushes, fences and garden paths. 4 house types.

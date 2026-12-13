@@ -38,14 +38,34 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-class CarGfx(val model: Model, val outline: Model, val glass: Model? = null) {
+class CarGfx(
+    val model: Model, val outline: Model?, val glass: Model?,
+    val kit: Model? = null, val shared: Boolean = false, val kind: Int = -1,
+    paintId: String? = null, glassId: String? = null
+) {
     val inst = ModelInstance(model)
-    val oinst = ModelInstance(outline)
+    val oinst: ModelInstance? = if (outline != null) ModelInstance(outline) else null
     val ginst: ModelInstance? = if (glass != null) ModelInstance(glass) else null
+    val kinst: ModelInstance? = if (kit != null) ModelInstance(kit) else null
+    val paintMat: Material? = if (paintId != null) inst.getMaterial(paintId) else null
+    val glassMat: Material? = if (glassId != null) inst.getMaterial(glassId) else null
+    val glassBase = Color(0.03f, 0.03f, 0.04f, 1f)
+
+    init {
+        val gm = glassMat
+        if (gm != null) {
+            val ca = gm.get(ColorAttribute.Diffuse)
+            if (ca is ColorAttribute) glassBase.set(ca.color)
+        }
+    }
+
     fun dispose() {
-        model.dispose()
-        outline.dispose()
+        if (!shared) {
+            model.dispose()
+            outline?.dispose()
+        }
         glass?.dispose()
+        kit?.dispose()
     }
 }
 
@@ -284,6 +304,8 @@ class WhitekidRacer : ApplicationAdapter() {
     private lateinit var skidInsts: Array<ModelInstance>
     private lateinit var crackModels: Array<Model>
     private lateinit var crackInsts: Array<ModelInstance>
+    private lateinit var crackModelsM: Array<Model>
+    private lateinit var crackInstsM: Array<ModelInstance>
     private lateinit var logoTex: Texture
     private val neonNames = arrayOf("CYAN", "PINK", "GREEN", "VIOLET", "ORANGE", "OFF")
     private val fpsCaps = intArrayOf(30, 60, 90, 120, 0)
@@ -463,6 +485,8 @@ class WhitekidRacer : ApplicationAdapter() {
         skidInsts = Array(2) { ModelInstance(skidModels[it]) }
         crackModels = Array(3) { Gfx.cracks(it + 1) }
         crackInsts = Array(3) { ModelInstance(crackModels[it]) }
+        crackModelsM = Array(6) { Gfx.cracksFor(it / 3, it % 3 + 1) }
+        crackInstsM = Array(6) { ModelInstance(crackModelsM[it]) }
 
         playerGfx = makeCar(carColors[colorIdx], carIdx, neonIdx, true)
         for (i in 0 until 5) aiGfx.add(makeCar(carColors[aiColorIdx[i]], (i + 1) % 6, i % 5, false))
@@ -505,16 +529,31 @@ class WhitekidRacer : ApplicationAdapter() {
         brakeModel.dispose()
         for (m in skidModels) m.dispose()
         for (m in crackModels) m.dispose()
+        for (m in crackModelsM) m.dispose()
         playerGfx.dispose()
         for (g in aiGfx) g.dispose()
+        Gfx.disposeAssets()
     }
 
     // =====================================================================
-    private fun makeCar(c: Color, style: Int, neon: Int, player: Boolean): CarGfx = CarGfx(
-        Gfx.car(c.r, c.g, c.b, false, style, neon, !player),
-        Gfx.car(c.r, c.g, c.b, true, style, neon, true),
-        if (player) Gfx.cabinGlass() else null
-    )
+    /** Real 3D models (Kenney race car for styles 0-2, Quaternius sports car for 3-5); procedural car as a fallback. */
+    private fun makeCar(c: Color, style: Int, neon: Int, player: Boolean): CarGfx {
+        val asset = Gfx.carAsset(if (style < 3) 0 else 1)
+        if (asset != null) {
+            val g = CarGfx(
+                asset.model, null, null, Gfx.kit(style, neon, if (asset.kind == 0) -0.35f else -0.2f),
+                true, asset.kind, asset.paintId, asset.glassId
+            )
+            val pm = g.paintMat
+            if (pm != null) pm.set(ColorAttribute.createDiffuse(c.r, c.g, c.b, 1f))
+            return g
+        }
+        return CarGfx(
+            Gfx.car(c.r, c.g, c.b, false, style, neon, !player),
+            Gfx.car(c.r, c.g, c.b, true, style, neon, true),
+            if (player) Gfx.cabinGlass() else null
+        )
+    }
 
     /** Neon Harbor is always lit like night; the other tracks follow the time-of-day setting. */
     private fun curTod(): Int = if (trackKind == 2 && tod == 0) 2 else tod
@@ -1171,6 +1210,20 @@ class WhitekidRacer : ApplicationAdapter() {
     }
     /** Colour and transparency of the cabin glass for the current damage stage. */
     private fun applyGlassTint() {
+        val gmat = playerGfx.glassMat
+        if (gmat != null) {
+            // loaded car model: the window material lives inside the model
+            if (glassApplied == glassStage) return
+            glassApplied = glassStage
+            val b = playerGfx.glassBase
+            when (glassStage) {
+                0 -> gmat.set(ColorAttribute.createDiffuse(b.r, b.g, b.b, 1f), ColorAttribute.createEmissive(0f, 0f, 0f, 1f), BlendingAttribute(1f))
+                1 -> gmat.set(ColorAttribute.createDiffuse(b.r + (0.5f - b.r) * 0.35f, b.g + (0.58f - b.g) * 0.35f, b.b + (0.65f - b.b) * 0.35f, 1f), ColorAttribute.createEmissive(0.04f, 0.05f, 0.06f, 1f), BlendingAttribute(0.95f))
+                2 -> gmat.set(ColorAttribute.createDiffuse(0.55f, 0.62f, 0.68f, 1f), ColorAttribute.createEmissive(0.15f, 0.16f, 0.18f, 1f), BlendingAttribute(0.8f))
+                else -> gmat.set(ColorAttribute.createDiffuse(0.08f, 0.1f, 0.14f, 1f), ColorAttribute.createEmissive(0f, 0f, 0f, 1f), BlendingAttribute(0.28f))
+            }
+            return
+        }
         if (glassApplied == glassStage) return
         val gi = playerGfx.ginst ?: return
         glassApplied = glassStage
@@ -1256,7 +1309,7 @@ class WhitekidRacer : ApplicationAdapter() {
         r += (0.18f - r) * k
         g += (0.18f - g) * k
         b += (0.18f - b) * k
-        val mat = playerGfx.inst.materials.get(0)
+        val mat = playerGfx.paintMat ?: playerGfx.inst.materials.get(0)
         val ca = mat.get(ColorAttribute.Diffuse) as ColorAttribute
         ca.color.set(r, g, b, 1f)
     }
@@ -2080,9 +2133,15 @@ class WhitekidRacer : ApplicationAdapter() {
                 val dm = damage / 100f
                 t.scale(carSx[carIdx], carSy[carIdx] * (1f - 0.05f * dm), carSz[carIdx] * (1f - 0.04f * dm))
             }
-            r.gfx.oinst.transform.set(t)
+            val oi = r.gfx.oinst
+            if (oi != null) oi.transform.set(t)
             mbatch.render(r.gfx.inst, env)
-            if (quality == 1 && !(lowFx && r.ai)) mbatch.render(r.gfx.oinst, env)
+            if (oi != null && quality == 1 && !(lowFx && r.ai)) mbatch.render(oi, env)
+            val ki = r.gfx.kinst
+            if (ki != null) {
+                ki.transform.set(t)
+                mbatch.render(ki, env)
+            }
             if (!r.ai) {
                 val gi = r.gfx.ginst
                 if (gi != null) {
@@ -2093,6 +2152,11 @@ class WhitekidRacer : ApplicationAdapter() {
                         ci.transform.set(t)
                         mbatch.render(ci, env)
                     }
+                }
+                if (gi == null && r.gfx.kind >= 0 && glassStage >= 1) {
+                    val ci = crackInstsM[r.gfx.kind * 3 + min(glassStage, 3) - 1]
+                    ci.transform.set(t)
+                    mbatch.render(ci, env)
                 }
                 if (braking) {
                     brakeInst.transform.set(t)

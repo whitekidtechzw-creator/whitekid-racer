@@ -1,5 +1,6 @@
 package tech.whitekid.racer
 
+import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.VertexAttributes
 import com.badlogic.gdx.graphics.g3d.Material
@@ -8,6 +9,7 @@ import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute
+import com.badlogic.gdx.graphics.g3d.loader.ObjLoader
 import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
 import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.BoxShapeBuilder
@@ -23,6 +25,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Procedural cartoon-style 3D models. Everything is generated in code, no asset files needed. */
+/** A car loaded from an .obj file (shared between all cars that use it). */
+class CarAsset(val model: Model, val paintId: String, val glassId: String, val kind: Int)
+
 object Gfx {
     val ATTR: Long = (VertexAttributes.Usage.Position or VertexAttributes.Usage.Normal).toLong()
     private var uid = 0
@@ -97,6 +102,124 @@ object Gfx {
     fun coneIn(p: MeshPartBuilder, t: Matrix4, w: Float, h: Float, d: Float, div: Int = 8) {
         p.setVertexTransform(t)
         ConeShapeBuilder.build(p, w, h, d, div)
+    }
+
+    private val assets = arrayOfNulls<CarAsset>(2)
+    private val assetTried = BooleanArray(2)
+
+    /**
+     * kind 0 = Kenney race car (models/raceCarRed.obj), kind 1 = Quaternius sports car (models/SportsCar2.obj).
+     * Returns null when the file cannot be loaded, so the game falls back to the built-in procedural cars.
+     */
+    fun carAsset(kind: Int): CarAsset? {
+        if (!assetTried[kind]) {
+            assetTried[kind] = true
+            try {
+                val path = if (kind == 0) "models/raceCarRed.obj" else "models/SportsCar2.obj"
+                val m = ObjLoader().loadModel(Gdx.files.internal(path))
+                val s = if (kind == 0) 3.4f else 1.18f
+                val dy = if (kind == 0) 0.068f else 0.0236f
+                for (n in m.nodes) {
+                    n.scale.set(s, s, s)
+                    n.translation.set(0f, dy, 0f)
+                    if (kind == 0) n.rotation.setFromAxis(Vector3.Y, 180f) else n.rotation.idt()
+                }
+                m.calculateTransforms()
+                for (mt in m.materials) mt.remove(ColorAttribute.Ambient)
+                val paintId = if (kind == 0) "red" else "White"
+                val glassId = if (kind == 0) "glass" else "Windows"
+                val paint = m.materials.firstOrNull { it.id == paintId }
+                if (paint != null) paint.set(ColorAttribute.createSpecular(0.6f, 0.6f, 0.65f, 1f), FloatAttribute.createShininess(56f))
+                assets[kind] = CarAsset(m, paintId, glassId, kind)
+            } catch (e: Throwable) {
+                assets[kind] = null
+            }
+        }
+        return assets[kind]
+    }
+
+    fun disposeAssets() {
+        for (i in 0..1) {
+            val a = assets[i]
+            if (a != null) a.model.dispose()
+            assets[i] = null
+        }
+    }
+
+    /** Body kit that rides on top of a loaded car: wings, ears, horns, splitters and the neon underglow. */
+    fun kit(style: Int, neon: Int, dy: Float): Model {
+        val mb = ModelBuilder()
+        mb.begin()
+        mb.node()
+        val dark = mat(0.07f, 0.07f, 0.1f)
+        val nc = if (neon in 0..4) NEON[neon] else NEON[0]
+        when (style) {
+            1 -> {
+                boxIn(np(mb, mat(0.9f, 0.15f, 0.4f)), tm(0f, 1.85f + dy, -2.2f), 2.7f, 0.1f, 0.9f)
+                for (sx in floatArrayOf(-1.3f, 1.3f)) boxIn(np(mb, dark), tm(sx, 1.65f + dy, -2.2f), 0.08f, 0.7f, 1.0f)
+            }
+            2 -> {
+                boxIn(np(mb, dark), tm(0f, 1.9f + dy, -0.4f), 1.5f, 0.1f, 1.8f)
+                boxIn(np(mb, dark), tm(0f, 0.6f, 2.35f), 1.8f, 0.25f, 0.2f)
+                for (sx in floatArrayOf(-0.5f, -0.17f, 0.17f, 0.5f)) boxIn(np(mb, glow(1f, 0.95f, 0.7f)), tm(sx, 2.0f + dy, 0.2f), 0.24f, 0.14f, 0.2f)
+            }
+            3 -> {
+                boxIn(np(mb, dark), tm(0f, 0.3f, 2.4f), 2.0f, 0.08f, 0.5f)
+                boxIn(np(mb, dark), tm(0f, 0.38f, -2.3f), 1.8f, 0.25f, 0.4f)
+            }
+            4 -> {
+                val orange = mat(1f, 0.55f, 0.15f)
+                val cream = mat(1f, 0.95f, 0.85f)
+                for (sx in floatArrayOf(-0.5f, 0.5f)) {
+                    coneIn(np(mb, orange), Matrix4().setToTranslation(sx, 2.0f + dy, 0.5f), 0.45f, 0.7f, 0.3f, 4)
+                }
+                ellIn(np(mb, orange), tm(0f, 1.55f + dy, -2.3f), 0.6f, 0.45f, 1.2f, 8, 6)
+                ellIn(np(mb, orange), tm(0f, 1.75f + dy, -2.75f), 0.55f, 0.4f, 1.1f, 8, 6)
+                ellIn(np(mb, cream), tm(0f, 1.9f + dy, -3.2f), 0.45f, 0.35f, 0.8f, 8, 6)
+            }
+            5 -> {
+                val horn = mat(0.95f, 0.1f, 0.12f)
+                for (sx in floatArrayOf(-1f, 1f)) {
+                    val t = Matrix4().setToTranslation(sx * 0.5f, 1.75f + dy, 0.9f).rotate(Vector3.Z, -sx * 22f)
+                    coneIn(np(mb, horn), t, 0.32f, 1.0f, 0.32f, 8)
+                }
+                boxIn(np(mb, dark), tm(0f, 0.3f, 2.4f), 2.0f, 0.08f, 0.5f)
+            }
+        }
+        if (neon < NEON_OFF) boxIn(np(mb, glow(nc[0], nc[1], nc[2])), tm(0f, 0.12f, 0f), 1.9f, 0.05f, 4.0f)
+        boxIn(np(mb, dark), tm(0f, -5f, 0f), 0.01f, 0.01f, 0.01f)
+        return mb.end()
+    }
+
+    /** Crack lines that sit on the real window surface of a loaded car (see CrackData). */
+    fun cracksFor(kind: Int, level: Int): Model {
+        val mb = ModelBuilder()
+        mb.begin()
+        mb.node()
+        val p = np(mb, glow(0.95f, 0.98f, 1f))
+        val d = CrackData.SEGS[kind]
+        var i = 0
+        while (i + 6 < d.size) {
+            if (d[i].toInt() <= level) {
+                val dx = d[i + 4] - d[i + 1]
+                val dy = d[i + 5] - d[i + 2]
+                val dz = d[i + 6] - d[i + 3]
+                val hyp = sqrt(dx * dx + dz * dz)
+                val len = sqrt(dx * dx + dy * dy + dz * dz)
+                if (len > 0.01f) {
+                    val yaw = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+                    val pitch = Math.toDegrees(atan2((-dy).toDouble(), hyp.toDouble())).toFloat()
+                    val t = Matrix4()
+                        .setToTranslation((d[i + 1] + d[i + 4]) / 2f, (d[i + 2] + d[i + 5]) / 2f, (d[i + 3] + d[i + 6]) / 2f)
+                        .rotate(Vector3.Y, yaw)
+                        .rotate(Vector3.X, pitch)
+                    boxIn(p, t, 0.04f, 0.04f, len)
+                }
+            }
+            i += 7
+        }
+        boxIn(p, tm(0f, -5f, 0f), 0.01f, 0.01f, 0.01f)
+        return mb.end()
     }
 
     /**
