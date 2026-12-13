@@ -820,6 +820,84 @@ class World(private val t: Track, high: Boolean) {
             for (c in water) Gfx.cylIn(wp, Gfx.tm(c[0], t.hAt(c[0], c[1]) + 0.24f, c[1]), c[2] * 2f, 0.06f, c[2] * 2f, 16)
         }
 
+        // ---------------- track-side detail: guard rails, glowing ad boards, grandstand with crowd ----------------
+        if (!rally) {
+            val rails = ArrayList<FloatArray>()
+            var ri = 0
+            while (ri < n) {
+                for (rs in floatArrayOf(-1f, 1f)) {
+                    val ro = rs * (t.half + 3.0f)
+                    rails.add(floatArrayOf(t.xs[ri] + t.tz[ri] * ro, t.zs[ri] - t.tx[ri] * ro, t.yawAt(ri), if ((ri / 2) % 4 == 0) 1f else 0f, 0f))
+                }
+                ri += 2
+            }
+            chunk(mb, Gfx.matShiny(0.78f, 0.8f, 0.84f, 40f), rails) { p, a ->
+                Gfx.boxIn(p, hl(a, 0f, 0.75f, 0f), 0.12f, 0.32f, t.ds * 2.1f)
+                Gfx.boxIn(p, hl(a, 0f, 0.4f, 0f), 0.1f, 0.12f, t.ds * 2.1f)
+            }
+            chunk(mb, Gfx.mat(0.2f, 0.2f, 0.24f), rails) { p, a ->
+                Gfx.cylIn(p, hl(a, 0f, 0.45f, 0f), 0.16f, 0.9f, 0.16f, 6)
+            }
+            chunk(mb, Gfx.glow(1f, 0.2f, 0.15f), rails.filter { it[3] > 0.5f }) { p, a ->
+                Gfx.boxIn(p, hl(a, 0f, 0.95f, 0f), 0.2f, 0.12f, 0.5f)
+            }
+
+            val boards = ArrayList<FloatArray>()
+            var bi = 14
+            while (bi < n) {
+                val bs = if ((bi / 20) % 2 == 0) 1f else -1f
+                val bo = bs * (t.half + 7.5f)
+                val bx = t.xs[bi] + t.tz[bi] * bo
+                val bz = t.zs[bi] - t.tx[bi] * bo
+                boards.add(floatArrayOf(bx, bz, t.yawAt(bi), ((bi / 20) % 3).toFloat(), bs))
+                obs(bx, bz, 0.9f, 2)
+                bi += 20
+            }
+            chunk(mb, Gfx.mat(0.18f, 0.18f, 0.22f), boards) { p, a ->
+                Gfx.boxIn(p, hl(a, 0f, 1.6f, -3f), 0.3f, 3.2f, 0.3f)
+                Gfx.boxIn(p, hl(a, 0f, 1.6f, 3f), 0.3f, 3.2f, 0.3f)
+            }
+            val adCols = arrayOf(floatArrayOf(0.1f, 0.8f, 1f), floatArrayOf(1f, 0.3f, 0.7f), floatArrayOf(1f, 0.8f, 0.2f))
+            for (c in 0 until 3) {
+                val bl = boards.filter { it[3].toInt() == c }
+                chunk(mb, Gfx.glow(adCols[c][0], adCols[c][1], adCols[c][2]), bl) { p, a ->
+                    Gfx.boxIn(p, hl(a, 0f, 4.2f, 0f), 0.2f, 2.0f, 8f)
+                }
+            }
+            chunk(mb, Gfx.mat(0.97f, 0.97f, 1f), boards) { p, a ->
+                Gfx.boxIn(p, hl(a, 0f, 3.05f, 0f), 0.26f, 0.2f, 8.2f)
+            }
+
+            // grandstand behind the start grid: four rising tiers, a roof and a colourful crowd
+            val seat = Gfx.np(mb, Gfx.mat(0.2f, 0.3f, 0.6f))
+            for (k in 0 until 4) {
+                val sh = 2.0f + k * 1.4f
+                Gfx.boxIn(seat, Gfx.local(gx, gz, yaw0, -(t.half + 10f + k * 2.2f), sh / 2f, -26f, gy), 2.2f, sh, 36f)
+            }
+            val crowd = ArrayList<FloatArray>()
+            for (k in 0 until 4) {
+                val sh = 2.0f + k * 1.4f
+                for (j in 0 until 20) {
+                    crowd.add(floatArrayOf(gx, gz, yaw0, -(t.half + 10f + k * 2.2f), sh + 0.55f, -43f + j * 1.8f, ((j + k) % 4).toFloat()))
+                }
+            }
+            val crowdCols = arrayOf(
+                floatArrayOf(0.95f, 0.3f, 0.3f), floatArrayOf(0.95f, 0.85f, 0.2f),
+                floatArrayOf(0.3f, 0.85f, 0.45f), floatArrayOf(0.95f, 0.95f, 0.95f)
+            )
+            for (c in 0 until 4) {
+                val cl = crowd.filter { it[6].toInt() == c }
+                chunk(mb, Gfx.mat(crowdCols[c][0], crowdCols[c][1], crowdCols[c][2]), cl) { p, a ->
+                    Gfx.boxIn(p, Gfx.local(a[0], a[1], a[2], a[3], a[4], a[5], gy), 0.6f, 1.0f, 0.6f)
+                }
+            }
+            val roof = Gfx.np(mb, Gfx.mat(0.85f, 0.85f, 0.9f))
+            Gfx.boxIn(roof, Gfx.local(gx, gz, yaw0, -(t.half + 14f), 9.4f, -26f, gy), 11f, 0.4f, 38f)
+            for (pz in floatArrayOf(-44f, -26f, -8f)) {
+                Gfx.boxIn(roof, Gfx.local(gx, gz, yaw0, -(t.half + 19f), 4.7f, pz, gy), 0.4f, 9.4f, 0.4f)
+            }
+        }
+
         // ---------------- Mt. Fuji, mountains, clouds ----------------
         val fuji = mb.part("fuji", GL20.GL_TRIANGLES, Gfx.ATTR, Gfx.mat(0.4f, 0.48f, 0.68f))
         Gfx.coneIn(fuji, Gfx.tm(-300f, 225f, 900f), 800f, 450f, 800f, 16)

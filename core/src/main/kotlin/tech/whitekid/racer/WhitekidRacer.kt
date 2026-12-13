@@ -181,8 +181,8 @@ class WhitekidRacer : ApplicationAdapter() {
     private val todNames = arrayOf("DAY", "SUNSET", "NIGHT")
     private val skyC = arrayOf(Color(0.74f, 0.87f, 1f, 1f), Color(1f, 0.68f, 0.52f, 1f), Color(0.1f, 0.12f, 0.28f, 1f))
     private val skyTop = arrayOf(Color(0.16f, 0.4f, 0.82f, 1f), Color(0.2f, 0.22f, 0.5f, 1f), Color(0.01f, 0.02f, 0.09f, 1f))
-    private val ambC = arrayOf(floatArrayOf(0.5f, 0.54f, 0.62f), floatArrayOf(0.55f, 0.42f, 0.45f), floatArrayOf(0.22f, 0.25f, 0.42f))
-    private val sunC = arrayOf(floatArrayOf(1f, 0.94f, 0.82f), floatArrayOf(1f, 0.6f, 0.4f), floatArrayOf(0.25f, 0.3f, 0.55f))
+    private val ambC = arrayOf(floatArrayOf(0.44f, 0.48f, 0.58f), floatArrayOf(0.55f, 0.42f, 0.45f), floatArrayOf(0.22f, 0.25f, 0.42f))
+    private val sunC = arrayOf(floatArrayOf(1f, 0.95f, 0.8f), floatArrayOf(1f, 0.6f, 0.4f), floatArrayOf(0.25f, 0.3f, 0.55f))
     private val sunD = arrayOf(floatArrayOf(-0.5f, -1f, -0.3f), floatArrayOf(-1f, -0.35f, -0.4f), floatArrayOf(0.3f, -1f, 0.4f))
     private val surfNames = arrayOf("ASPHALT", "GRASS", "MUD WATER", "DIRT ROAD")
 
