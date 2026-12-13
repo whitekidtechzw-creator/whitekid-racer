@@ -44,18 +44,20 @@ jobs:
       - name: Build Android APK and desktop jar
         working-directory: ${{ env.DIR }}
         run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain --stacktrace :android:assembleDebug :desktop:jar 2>&1 | tee build.log
-
-      - name: Show compile errors
-        if: failure()
-        working-directory: ${{ env.DIR }}
-        run: |
-          echo "===== COMPILE ERRORS (lines starting with e:) ====="
-          grep -E "^e: " build.log | head -80 || true
-          echo "===== OTHER PROBLEMS ====="
-          grep -E "Method too large|OutOfMemory|StackOverflow|Could not resolve|AAPT|Duplicate class" build.log | head -20 || true
-          { echo '### Compile errors'; echo '```'; grep -E "^e: " build.log | head -80; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          if gradle --no-daemon --console=plain :android:assembleDebug :desktop:jar > build.log 2>&1; then
+            tail -n 8 build.log
+            exit 0
+          fi
+          echo
+          echo "################ THE ERROR IS BELOW ################"
+          echo "--- Kotlin errors (e: lines) ---"
+          grep -E "^e: " build.log | head -40 || true
+          echo "--- What went wrong ---"
+          grep -n -A 10 "What went wrong" build.log | head -40 || true
+          echo "--- Caused by ---"
+          grep -E "Caused by|Exception:|Error:" build.log | head -15 || true
+          echo "################ END OF ERROR ################"
+          exit 1
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
